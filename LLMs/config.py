@@ -66,210 +66,198 @@ LOW = 0.2
 MID = 0.7
 HIGH = 1.2
 
-llms = {
-    "smart": ChatOpenAI(model_name="gpt-5.2", temperature=1),
-    "mini": ChatOpenAI(model_name="gpt-5-mini", temperature=1),
-    "gpt4o_high_temp": ChatOpenAI(model_name="gpt-5.2", temperature=1),
-    "mini_high_temp": ChatOpenAI(model_name="gpt-5-mini", temperature=1),
-    "o3-mini": ChatOpenAI(model_name="o3-mini", temperature=1),
-    "smartest": ChatOpenAI(model_name="gpt-5.2-pro", temperature=1),
-}
-
-# OpenRouter: model-switching without code changes (configure preset at openrouter.ai)
-# require_parameters skips providers that silently drop response_format / tool params.
-# That flag 404s the smart preset on tool calls: after tier filtering, no remaining
-# endpoint advertises every parameter. The fallback alias is one OpenAI route and
-# does not set the flag, so tools still route.
+# Every chat step uses this OpenRouter preset. Change the preset at openrouter.ai,
+# not the model slug here.
+_OPENROUTER_MODEL = "@preset/manon-fast"
+_OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+# require_parameters skips providers that silently drop response_format.
+# The same flag 404s tool calls: after filtering, no endpoint advertises every
+# tool parameter. Tool clients use the same preset without the flag.
 _OPENROUTER_PROVIDER = {"provider": {"require_parameters": True}}
-_OPENROUTER_FALLBACK_MODEL = "~openai/gpt-sol-latest"
-if ENV_VARS.OPENROUTER_API_KEY:
-    llms["openrouter_fast"] = ChatOpenAI(
-        model_name="@preset/manon-fast",
-        base_url="https://openrouter.ai/api/v1",
-        api_key=ENV_VARS.OPENROUTER_API_KEY,
-        temperature=1,
-        extra_body=_OPENROUTER_PROVIDER,
-    )
-    llms["openrouter_smart"] = ChatOpenAI(
-        model_name="@preset/manon-smart",
-        base_url="https://openrouter.ai/api/v1",
-        api_key=ENV_VARS.OPENROUTER_API_KEY,
-        temperature=1,
-        extra_body=_OPENROUTER_PROVIDER,
-    )
-    llms["openrouter_fallback"] = ChatOpenAI(
-        model_name=_OPENROUTER_FALLBACK_MODEL,
-        base_url="https://openrouter.ai/api/v1",
-        api_key=ENV_VARS.OPENROUTER_API_KEY,
-        temperature=1,
-    )
-    logger.info(f"✅ OpenRouter LLMs created: {[k for k in llms if k.startswith('openrouter_')]}")
-else:
-    logger.warning("⚠️ OPENROUTER_API_KEY not set — OpenRouter LLMs not created")
+
+
+def _openrouter_llm(*, tools: bool = False) -> ChatOpenAI:
+    if not ENV_VARS.OPENROUTER_API_KEY:
+        raise RuntimeError(
+            "OPENROUTER_API_KEY is required. Every LLM step uses OpenRouter "
+            f"{_OPENROUTER_MODEL}."
+        )
+    kwargs = {
+        "model_name": _OPENROUTER_MODEL,
+        "base_url": _OPENROUTER_BASE_URL,
+        "api_key": ENV_VARS.OPENROUTER_API_KEY,
+        "temperature": 1,
+    }
+    if not tools:
+        kwargs["extra_body"] = _OPENROUTER_PROVIDER
+    return ChatOpenAI(**kwargs)
+
+
+llms = {
+    "openrouter_fast": _openrouter_llm(),
+    "openrouter_tools": _openrouter_llm(tools=True),
+}
+logger.info(
+    f"✅ OpenRouter LLMs created: {list(llms)} model={_OPENROUTER_MODEL}"
+)
 
 # Centralized Chain Configuration
 chain_configs = {
     "dummy_chain_name": {
         "template": dummy_template,
         "schema": DummyClass,
-        "llm": llms["mini"],  # or llms["gpt4o"], llms["mini_high_temp"] etc.
+        "llm": llms["openrouter_fast"],
     },
     "initial_classification": {
         "template": initial_classification_template,
         "schema": InitialClassification,
-        "llm": llms["mini"], 
+        "llm": llms["openrouter_fast"],
     },
     "goal_classification": {
         "template": goal_classification_template,
         "schema": GoalClassification,
-        "llm": llms["mini"],
+        "llm": llms["openrouter_fast"],
     },
     "goal_classification_smart": {
         "template": goal_classification_template,
         "schema": GoalClassification,
-        "llm": llms["smart"],
+        "llm": llms["openrouter_fast"],
     },
     "goal_setting_analysis": {
         "template": goal_setting_analysis_template,
         "schema": SetGoalAnalysis,
-        "llm": llms["mini"],
+        "llm": llms["openrouter_fast"],
     },
     "goal_setting_analysis_smart": {
         "template": goal_setting_analysis_template,
         "schema": SetGoalAnalysis,
-        "llm": llms["smart"],
+        "llm": llms["openrouter_fast"],
     },
     "goal_valuation": {
         "template": goal_valuation_template,
         "schema": GoalAssessment,
-        "llm": llms["mini"],  # or llms["gpt4o"], llms["mini_high_temp"] etc.
+        "llm": llms["openrouter_fast"],
     },
     "goal_valuation_smart": {
         "template": goal_valuation_template,
         "schema": GoalAssessment,
-        "llm": llms["smart"],
+        "llm": llms["openrouter_fast"],
     },
     "recurring_goal_valuation": {
         "template": recurring_goal_valuation_template,
         "schema": GoalInstanceAssessment,
-        "llm": llms["mini"],  # or llms["gpt4o"], llms["mini_high_temp"] etc.
+        "llm": llms["openrouter_fast"],
     },
     "recurring_goal_valuation_smart": {
         "template": recurring_goal_valuation_template,
         "schema": GoalInstanceAssessment,
-        "llm": llms["smart"],  # or llms["gpt4o"], llms["mini_high_temp"] etc.
+        "llm": llms["openrouter_fast"],
     },
      "schedule_goal": {
         "template": one_time_schedule_template,
         "schema": Schedule,
-        "llm": llms["mini"],
+        "llm": llms["openrouter_fast"],
     },
      "schedule_goal_smart": {
         "template": one_time_schedule_template,
         "schema": Schedule,
-        "llm": llms["smart"],
+        "llm": llms["openrouter_fast"],
     },
      "schedule_goals": {
         "template": recurring_schedule_template,
         "schema": Planning,
-        "llm": llms["mini"],
+        "llm": llms["openrouter_fast"],
     },
      "schedule_goals_smart": {
         "template": recurring_schedule_template,
         "schema": Planning,
-        "llm": llms["smart"],
+        "llm": llms["openrouter_fast"],
     },
     "language_correction": {
         "template": language_correction_template,
         "schema": LanguageCorrection,
-        "llm": llms["smart"],
+        "llm": llms["openrouter_fast"],
     },
     "translations": {
         "template": translations_template,
         "schema": Translations,
-        "llm": llms["smart"],
+        "llm": llms["openrouter_fast"],
     },
     "translation": {
         "template": translation_template,
         "schema": Translation,
-        "llm": llms["smart"],
+        "llm": llms["openrouter_fast"],
     },
     "language_check": {
         "template": language_check_template,
         "schema": LanguageCheck,
-        "llm": llms["mini"],
+        "llm": llms["openrouter_fast"],
     },
     "find_goal_id": {
         "template": find_goal_id_template,
         "schema": GoalID,
-        "llm": llms["mini"],
+        "llm": llms["openrouter_fast"],
     },
     "prepare_goal_changes": {
         "template": prepare_goal_changes_template,
         "schema": UpdatedGoalData,
-        "llm": llms["smart"],
+        "llm": llms["openrouter_fast"],
     },
     "diary_header": {
         "template": diary_header_template,
         "schema": DiaryHeader,
-        "llm": llms["smart"],
+        "llm": llms["openrouter_fast"],
     },
     "reminder_setting": {
         "template": reminder_setting_template,
         "schema": Reminders,
-        "llm": llms["mini"],
+        "llm": llms["openrouter_fast"],
     },
     "other": {
         "template": other_template,
         "schema": Response,
-        "llm": llms["gpt4o_high_temp"],
+        "llm": llms["openrouter_fast"],
     },
     "other_plus": {
         "template": other_template,
         "schema": Response,
-        "llm": llms["smartest"],
+        "llm": llms["openrouter_fast"],
     },
     "wassup_flow_1": {
         "template": wassup_flow_template,
         "schema": WassupSchema,
-        "llm": llms["mini"]
+        "llm": llms["openrouter_fast"],
     },
     # Compact pipeline: combined valuation + scheduling in one call
-    # Uses OpenRouter preset when available, falls back to OpenAI mini/smart
     "compact_schedule": {
         "template": compact_one_time_template,
         "schema": CompactSchedule,
-        "llm": llms.get("openrouter_fast", llms["mini"]),
-        "fallback_llm": llms["mini"] if "openrouter_fast" in llms else None,
+        "llm": llms["openrouter_fast"],
     },
     "compact_schedule_smart": {
         "template": compact_one_time_template,
         "schema": CompactSchedule,
-        "llm": llms["smart"],
+        "llm": llms["openrouter_fast"],
     },
     "compact_planning": {
         "template": compact_recurring_template,
         "schema": CompactPlanning,
-        "llm": llms.get("openrouter_fast", llms["mini"]),
-        "fallback_llm": llms["mini"] if "openrouter_fast" in llms else None,
+        "llm": llms["openrouter_fast"],
     },
     "compact_planning_smart": {
         "template": compact_recurring_template,
         "schema": CompactPlanning,
-        "llm": llms["smart"],
+        "llm": llms["openrouter_fast"],
     },
     "grandpa_quote": {
         "template": grandpa_quote_template,
         "schema": Response,
-        "llm": llms.get("openrouter_smart", llms["smart"]),
-        # Preset + require_parameters often 404s. Fall back to latest GPT Sol
-        # on OpenRouter; without a fallback the morning quote is silently skipped.
-        "fallback_llm": llms.get("openrouter_fallback") if "openrouter_smart" in llms else None,
+        "llm": llms["openrouter_fast"],
     },
     "library_note": {
         "template": library_note_template,
         "schema": LibraryNote,
-        "llm": llms["mini"],
+        "llm": llms["openrouter_fast"],
     },
 
 }

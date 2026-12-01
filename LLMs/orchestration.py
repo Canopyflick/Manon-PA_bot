@@ -1,10 +1,9 @@
 ﻿# LLMs/orchestration.py
 from datetime import datetime, timedelta
 from httpx import Response
-from openai import OpenAI
 
+from langchain_core.messages import HumanMessage, SystemMessage
 from telegram_helpers.get_user_message import get_user_message
-from utils.environment_vars import ENV_VARS
 from utils.helpers import BERLIN_TZ, parse_datetime_loose, upcoming_deadlines
 from telegram_helpers.emoji_reactions import safe_set_reaction
 from telegram_helpers.delete_message import delete_message, add_delete_button
@@ -24,7 +23,7 @@ from utils.db import (
     record_reminder,
     update_goal_data,
 )
-from LLMs.config import chains, shared_state
+from LLMs.config import chains, llms, shared_state
 from LLMs.structured_parse import (
     coerce_structured_payload,
     plain_text_for_response_schema,
@@ -56,8 +55,6 @@ from LLMs.structured_output_schemas import (
 COMPACT_PIPELINE = True
 
 logger = logging.getLogger(__name__)
-
-client_EC = OpenAI(api_key=ENV_VARS.EC_OPENAI_API_KEY)
 
 
 #########################################################################
@@ -924,21 +921,27 @@ async def other_message_pro(update, context):
         if response_text:
             user_message = f"{user_message}\n\n(As a reply to message: {response_text})"
         
-        response = client_EC.responses.create(
-            model="gpt-5.2-pro",
-            instructions=f"""
+        instructions = f"""
                 It is currently: {weekday}, {now}. You are a virtual PA called Manon. A user in a Telegram group is sending you a message. It's your task to respond to it, be as glib and helpful as possible.
                 Don't mince words, don't be nuanced, just give your best attempt at the most accurate and helpful response. No intro, no outro, no disclaimers. The user already knows that you're a chatbot and they should not take your words for truth.
-                Always include a {PA} somewhere in your response. If you expect your response to be helpful to the user, also include a 🍌. If you think it's probavly medium-helpful, include a 🕳️. If you don't think it's helpful, include a 🍆.""",
-            input=f"User message:\n{user_message}",
-        )
+                Always include a {PA} somewhere in your response. If you expect your response to be helpful to the user, also include a 🍌. If you think it's probavly medium-helpful, include a 🕳️. If you don't think it's helpful, include a 🍆."""
+        result = await llms["openrouter_fast"].ainvoke([
+            SystemMessage(content=instructions),
+            HumanMessage(content=f"User message:\n{user_message}"),
+        ])
+        content = result.content
+        if isinstance(content, list):
+            response_message = "\n".join(
+                block.get("text", "") if isinstance(block, dict) else str(block)
+                for block in content
+            )
+        else:
+            response_message = content or ""
 
         if shared_state["transparant_mode"]:
-            debug_message = await update.message.reply_text(f"other_message_result: \n{response}")
+            debug_message = await update.message.reply_text(f"other_message_result: \n{response_message}")
             await add_delete_button(update, context, debug_message.message_id)
             asyncio.create_task(delete_message(update, context, debug_message.message_id, 120))
-
-        response_message = response.output_text
         chunks = split_message(response_message)
         for i, chunk in enumerate(chunks):
             sent = await update.message.reply_text(chunk)

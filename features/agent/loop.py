@@ -40,13 +40,9 @@ def _extract_text(response) -> str:
     return str(content)
 
 
-def _agent_models():
-    """Preset first. On routing failure, latest GPT Sol via OpenRouter."""
-    primary = llms.get("openrouter_smart") or llms.get("openrouter_fallback") or llms["smart"]
-    fallback = llms.get("openrouter_fallback")
-    if fallback is None or fallback is primary:
-        return primary, None
-    return primary, fallback
+def _agent_llm():
+    """OpenRouter @preset/manon-fast, without require_parameters so tool calls route."""
+    return llms["openrouter_tools"]
 
 
 async def _run_bound_loop(llm, tools, messages, user_id: int, chat_id: int) -> str:
@@ -143,8 +139,7 @@ async def run_agent_loop(
     Run the agentic tool-calling loop for 'other' messages.
     Returns the final plain-text response string.
 
-    Weather and other tool questions go through here. If the smart preset
-    404s on provider routing, retry the same turn on ~openai/gpt-sol-latest.
+    Weather and other tool questions go through here on OpenRouter @preset/manon-fast.
     """
     now = datetime.now(BERLIN_TZ)
     weekday = now.strftime("%A")
@@ -161,14 +156,4 @@ async def run_agent_loop(
         HumanMessage(content=user_message),
     ]
 
-    primary, fallback = _agent_models()
-    try:
-        return await _run_bound_loop(primary, tools, messages, user_id, chat_id)
-    except Exception as e:
-        if fallback is None:
-            raise
-        logger.warning(
-            f"Agent model {getattr(primary, 'model_name', '?')} failed ({e}); "
-            f"retrying with {getattr(fallback, 'model_name', '?')}"
-        )
-        return await _run_bound_loop(fallback, tools, messages, user_id, chat_id)
+    return await _run_bound_loop(_agent_llm(), tools, messages, user_id, chat_id)

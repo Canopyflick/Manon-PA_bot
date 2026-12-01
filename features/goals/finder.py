@@ -313,16 +313,6 @@ async def find_matching_goals(user_id, chat_id, intent, request_text, reply_text
     if reply_text:
         full_request = f"{full_request}\n\n(As a reply to message: {reply_text})"
 
-    primary = "openrouter_smart" if "openrouter_smart" in llms else "smart"
-    try:
-        return await _run_finder_loop(
-            primary, user_id, chat_id, intent, full_request, explicit_text, candidates
-        )
-    except Exception as e:
-        logger.warning(f"Goal finder ({primary}) failed: {e}")
-        fallback = "openrouter_fallback" if "openrouter_fallback" in llms else "smart"
-        if fallback == primary:
-            raise
-        return await _run_finder_loop(
-            fallback, user_id, chat_id, intent, full_request, explicit_text, candidates
-        )
+    return await _run_finder_loop(
+        "openrouter_tools", user_id, chat_id, intent, full_request, explicit_text, candidates
+    )
