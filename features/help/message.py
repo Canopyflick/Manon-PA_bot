@@ -1,4 +1,5 @@
 from utils.session_avatar import PA
+from utils.goal_mode import goals_enabled
 
 HELP_MESSAGE = (
         f'*Some options* {PA}\n\n'
@@ -30,3 +31,10 @@ HELP_MESSAGE = (
         '*Trigger words*\n'
         '| gm | gn | emoji | pomodoro | koffie | stop | cancel | !test | usercontext | clearcontext | resolve | logger<number\\_of\\_lines> | errorlogs | transparant\\_on | transparant\\_off | seintjenatuurlijk | jobs |'
     )
+
+if not goals_enabled():
+    HELP_MESSAGE = "".join(
+        line for line in HELP_MESSAGE.splitlines(keepends=True)
+        if not any(s in line for s in ("/smarter", "/stats", "Info about your goals", "/today", "/wassup"))
+    ).replace("| gm | gn | ", "| ").replace(" | resolve |", " |")
+    HELP_MESSAGE += "\nGoals and reminders have moved to Joop."

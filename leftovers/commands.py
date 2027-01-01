@@ -9,6 +9,7 @@ import asyncio, random, re, logging
 from telegram.ext import CallbackContext
 from LLMs.orchestration import process_other_language, check_language, run_chain
 from telegram_helpers.security import is_ben_in_chat
+from utils.goal_mode import goals_enabled
 from utils.db import fetch_active_goals_summary, fetch_random_todays_goal
 from features.evening_message.formatter import format_goal_with_buttons
 from features.goals.queries import fetch_open_source_goals
@@ -63,7 +64,7 @@ async def wow_command(update, context):
         if approved:
             use_fallback = random.random() < 0.3
             logger.info(f"🔍 /wow: use_fallback={use_fallback}")
-            if not use_fallback:
+            if goals_enabled() and not use_fallback:
                 todays_goal = await fetch_random_todays_goal(user_id, chat_id)
                 logger.info(f"🔍 /wow: todays_goal={'found' if todays_goal else 'None'}")
                 if todays_goal:

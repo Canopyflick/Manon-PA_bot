@@ -219,6 +219,10 @@ def create_agent_tools(user_id: int, chat_id: int) -> list:
             return f"{summary}\n{change_msg}"
         return summary
 
+    from utils.goal_mode import goals_enabled
+    if not goals_enabled():
+        return [get_btc_price_tool, get_weather_tool]
+
     # Build dynamic description with user context for custom SQL
     custom_sql_description = (
         "Execute a read-only SQL query against the database. Only SELECT "
