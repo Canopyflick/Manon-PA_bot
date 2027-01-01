@@ -468,6 +468,9 @@ async def reorder_goals(request: web.Request) -> web.Response:
 
 
 def create_app() -> web.Application:
+    from utils.goal_mode import goals_enabled
+    if not goals_enabled():
+        raise RuntimeError("Goals API disabled")
     app = web.Application(middlewares=[cors_middleware, auth_middleware])
     app.router.add_get("/healthz", healthz)
     app.router.add_get("/v1/sources/{source}/goals", list_goals)
@@ -479,6 +482,10 @@ def create_app() -> web.Application:
 
 
 async def serve() -> None:
+    from utils.goal_mode import goals_enabled
+    if not goals_enabled():
+        logger.info("Goals API disabled. No database or listener started.")
+        return
     if not ENV_VARS.SUPABASE_URL:
         raise RuntimeError("SUPABASE_URL is required to start the goals API")
     await Database.initialize()

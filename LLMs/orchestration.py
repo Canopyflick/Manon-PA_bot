@@ -8,6 +8,7 @@ from utils.helpers import BERLIN_TZ, parse_datetime_loose, upcoming_deadlines
 from telegram_helpers.emoji_reactions import safe_set_reaction
 from telegram_helpers.delete_message import delete_message, add_delete_button
 from utils.session_avatar import PA
+from utils.goal_mode import goals_enabled, moved
 from features.goals.goals import (
     DEFERRED_ANNOUNCEMENTS,
     send_goal_proposal,
@@ -100,7 +101,7 @@ async def get_input_variables(update, context, source_text=None, target_language
     bot_name = update.get_bot().username
     default_deadline_time = "22:22"
     default_reminder_time = "11:11"
-    long_term_goals = await fetch_long_term_goals(chat_id, user_id)
+    long_term_goals = await fetch_long_term_goals(chat_id, user_id) if goals_enabled() else ""
     user_message = source_text if source_text else get_user_message(update, context)
     response_text = update.message.reply_to_message.text if update.message.reply_to_message else None
     goal_data = goal_data if goal_data else "No goal_data passed as argument"
@@ -305,6 +306,8 @@ async def process_classification_result(update, context, initial_classification)
 
         initial_classification = parsed_result.classification
         # Respond based on classification
+        if not goals_enabled() and initial_classification in ("Goals", "Reminders"):
+            return await moved(update, context)
         if initial_classification == "Goals":
             preset_reaction = "⚡"
             await safe_set_reaction(context.bot, chat_id=chat_id, message_id=message_id, reaction=preset_reaction)

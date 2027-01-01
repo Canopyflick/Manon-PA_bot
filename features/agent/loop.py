@@ -6,7 +6,8 @@ from datetime import datetime
 from langchain_core.messages import SystemMessage, HumanMessage, ToolMessage, AIMessage
 from LLMs.config import llms
 from features.agent.tools import create_agent_tools
-from features.agent.prompts import AGENT_SYSTEM_PROMPT
+from features.agent.prompts import AGENT_SYSTEM_PROMPT, NON_GOAL_PROMPT
+from utils.goal_mode import goals_enabled
 from utils.helpers import BERLIN_TZ
 from utils.session_avatar import PA
 
@@ -145,7 +146,8 @@ async def run_agent_loop(
     weekday = now.strftime("%A")
 
     tools = create_agent_tools(user_id, chat_id)
-    system_text = AGENT_SYSTEM_PROMPT.format(
+    prompt = AGENT_SYSTEM_PROMPT if goals_enabled() else NON_GOAL_PROMPT
+    system_text = prompt.format(
         weekday=weekday,
         now=now.strftime("%Y-%m-%d %H:%M:%S"),
         PA=PA,

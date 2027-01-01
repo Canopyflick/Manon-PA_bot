@@ -14,6 +14,7 @@ from utils.scheduler import fail_goals_warning, send_next_jobs
 # from features.goals.evening_message_deprecated import send_evening_message
 # from features.goals.morning_message import send_morning_message
 from utils.session_avatar import PA
+from utils.goal_mode import goals_enabled, moved
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +25,8 @@ triggers = ["SeintjeNatuurlijk", "OpenAICall", "Emoji", "Stopwatch", "usercontex
 
 
 async def handle_triggers(update, context, trigger_text):
+    if not goals_enabled() and trigger_text in ("gm", "gn", "resolve", "dailystats"):
+        return await moved(update, context)
     if trigger_text == "SeintjeNatuurlijk":
         await update.message.reply_text(f"Ja hoor, hoi..! {PA}")
     elif trigger_text == "Emoji":
